@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#ffffff" id="themeColorMeta" />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <title>Ôn tập trắc nghiệm An ninh Hàng không</title>
+  <meta name="description" content="Trang web ôn tập và thi thử trắc nghiệm An ninh Hàng không, hỗ trợ máy tính và điện thoại." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'" />
+  <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" /></noscript>
+  <link rel="stylesheet" href="style.css" />
+  <!-- Áp dụng theme & cỡ chữ sớm để tránh chớp màn hình -->
+  <script>
+    (function () {
+      try {
+        var theme = localStorage.getItem("anhk_quiz_theme_v1");
+        if (theme === "dark" || (!theme && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches)) {
+          document.documentElement.setAttribute("data-theme", "dark");
+          var meta = document.getElementById("themeColorMeta");
+          if (meta) meta.setAttribute("content", "#0f172a");
+        }
+        var size = localStorage.getItem("anhk_quiz_font_v1");
+        if (size === "sm" || size === "lg") {
+          document.documentElement.setAttribute("data-font", size);
+        }
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand" id="brandHome" role="button" tabindex="0" aria-label="Về trang chủ">
+        <span class="brand-logo" aria-hidden="true">
+          <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="logoShieldGrad" x1="8" y1="6" x2="56" y2="58" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#1e74e0"/>
+                <stop offset="100%" stop-color="#0d3c78"/>
+              </linearGradient>
+            </defs>
+            <path d="M32 4L10 12.5V29.5C10 44.2 19.4 55.6 32 60C44.6 55.6 54 44.2 54 29.5V12.5L32 4Z" fill="url(#logoShieldGrad)"/>
+            <path d="M32 7.8L13.5 15V29.3C13.5 41.9 21.4 51.8 32 55.8C42.6 51.8 50.5 41.9 50.5 29.3V15L32 7.8Z" stroke="#7dd3fc" stroke-opacity="0.5" stroke-width="1.5"/>
+            <path d="M20 41.5C23.4 45.2 27.6 47 32 47C36.4 47 40.6 45.2 44 41.5" stroke="#7dd3fc" stroke-opacity="0.65" stroke-width="2" stroke-linecap="round"/>
+            <path class="logo-plane" d="M32 14.5L35 26.2L46.5 31.5V34.8L35 31.8L34.5 40.2L38.8 43V45.4L32 43.6L25.2 45.4V43L29.5 40.2L29 31.8L17.5 34.8V31.5L29 26.2L32 14.5Z" fill="#ffffff"/>
+          </svg>
+        </span>
+        <div class="brand-text">
+          <h1 class="brand-title">Trắc nghiệm An ninh Hàng không</h1>
+          <p class="brand-sub" id="totalStatsText">Đang tải ngân hàng câu hỏi...</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions" id="topbarActions">
+        <div class="font-controls" role="group" aria-label="Chỉnh cỡ chữ">
+          <button type="button" class="icon-btn" id="btnFontDec" title="Giảm cỡ chữ" aria-label="Giảm cỡ chữ">A-</button>
+          <button type="button" class="icon-btn" id="btnFontInc" title="Tăng cỡ chữ" aria-label="Tăng cỡ chữ">A+</button>
+        </div>
+        <button type="button" class="icon-btn" id="btnThemeToggle" title="Chuyển chế độ Sáng / Tối" aria-label="Chuyển chế độ Sáng / Tối" aria-pressed="false">🌙</button>
+        <button type="button" class="btn btn-ghost btn-sm hidden" id="btnExitQuiz">Thoát</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-content">
+    <!-- MÀN HÌNH 1: CẤU HÌNH & CHỌN CHỦ ĐỀ -->
+    <section id="setupScreen" class="screen">
+      <!-- Thẻ ôn tập câu làm sai -->
+      <div id="wrongBanner" class="card wrong-banner hidden">
+        <div class="wrong-banner-info">
+          <div class="wrong-banner-title">
+            <span class="badge badge-danger" id="wrongCountBadge">0 câu</span>
+            <span>Các câu đã làm sai trên thiết bị này</span>
+          </div>
+          <p class="muted">Làm đúng lại một câu sẽ tự động gỡ câu đó khỏi danh sách ôn sai.</p>
+        </div>
+        <div class="wrong-banner-actions">
+          <button type="button" class="btn btn-danger" id="btnPracticeWrong">Ôn các câu sai</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="btnClearWrong">Xóa lịch sử</button>
+        </div>
+      </div>
+
+      <!-- Cấu hình bài làm -->
+      <div class="card config-card">
+        <h2 class="section-title">1. Tùy chọn bài làm</h2>
+
+        <div class="config-grid">
+          <div class="config-block">
+            <label class="config-label">Chế độ làm bài</label>
+            <div class="segmented" role="radiogroup" aria-label="Chế độ làm bài">
+              <button type="button" class="seg-btn active" role="radio" aria-checked="true" data-mode="practice">
+                <strong>Ôn tập</strong>
+                <span>Báo đúng/sai ngay</span>
+              </button>
+              <button type="button" class="seg-btn" role="radio" aria-checked="false" data-mode="exam">
+                <strong>Thi thử</strong>
+                <span>Nộp bài mới chấm</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="config-block">
+            <label class="config-label">Số lượng câu hỏi</label>
+            <div class="count-group" role="radiogroup" aria-label="Số lượng câu hỏi">
+              <button type="button" class="pill-btn" role="radio" aria-checked="false" data-count="10">10 câu</button>
+              <button type="button" class="pill-btn active" role="radio" aria-checked="true" data-count="20">20 câu</button>
+              <button type="button" class="pill-btn" role="radio" aria-checked="false" data-count="all">Làm hết</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="toggle-row">
+          <div class="toggle-list">
+            <label class="switch-label">
+              <input type="checkbox" id="chkShuffleQuestions" checked />
+              <span>Trộn ngẫu nhiên thứ tự câu hỏi</span>
+            </label>
+            <label class="switch-label" id="autoNextWrapper">
+              <input type="checkbox" id="chkAutoNext" />
+              <span>Tự chuyển câu sau khi trả lời đúng (0.8s)</span>
+            </label>
+          </div>
+          <span class="hint-chip">Đáp án luôn sắp xếp lộn xộn (giữ nguyên thứ tự với câu tham chiếu A/B/C)</span>
+        </div>
+      </div>
+
+      <!-- Chọn chủ đề -->
+      <div class="card topics-card">
+        <div class="topics-header">
+          <div>
+            <h2 class="section-title">2. Chọn chủ đề</h2>
+            <p class="muted" id="selectedSummary">Chưa chọn chủ đề nào</p>
+          </div>
+          <div class="topics-quick-actions">
+            <button type="button" class="btn btn-secondary btn-sm" id="btnSelectAll">Chọn tất cả</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="btnDeselectAll">Bỏ chọn</button>
+          </div>
+        </div>
+
+        <div class="search-box">
+          <input type="search" id="topicSearch" placeholder="Tìm nhanh tên bài hoặc chủ đề..." autocomplete="off" aria-label="Tìm nhanh tên bài hoặc chủ đề" />
+        </div>
+
+        <div id="topicGroupsContainer" class="topic-groups"></div>
+      </div>
+
+      <!-- Thanh bắt đầu cố định ở đáy trên mobile -->
+      <div class="start-bar">
+        <div class="start-bar-inner">
+          <div class="start-bar-info">
+            <div class="start-bar-count" id="startBarSummary">Đã chọn 0 câu</div>
+            <div class="start-bar-mode" id="startBarDetail">Chế độ: Ôn tập • 20 câu</div>
+          </div>
+          <button type="button" class="btn btn-primary btn-lg" id="btnStartQuiz" disabled>
+            Bắt đầu làm bài
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- MÀN HÌNH 2: LÀM BÀI TRẮC NGHIỆM -->
+    <section id="quizScreen" class="screen hidden">
+      <div class="quiz-progress-card card">
+        <div class="quiz-meta-row">
+          <span class="badge badge-primary" id="quizModeBadge">Ôn tập</span>
+          <span class="quiz-counter" id="quizCounter">Câu 1 / 20</span>
+        </div>
+        <div class="progress-track" aria-hidden="true">
+          <div class="progress-fill" id="quizProgressFill" style="width: 0%"></div>
+        </div>
+        <div class="quiz-sub-meta">
+          <span id="quizAnsweredCount">Đã trả lời: 0 / 20</span>
+          <button type="button" class="link-btn" id="btnTogglePalette" aria-expanded="false" aria-controls="questionPalette">Danh sách câu</button>
+        </div>
+      </div>
+
+      <!-- Bảng chuyển nhanh câu hỏi (ẩn/hiện) -->
+      <div id="questionPalette" class="card palette-card hidden">
+        <div class="palette-header">
+          <strong>Chuyển nhanh câu hỏi</strong>
+          <button type="button" class="link-btn" id="btnClosePalette">Đóng</button>
+        </div>
+        <div id="paletteGrid" class="palette-grid"></div>
+      </div>
+
+      <!-- Thẻ câu hỏi -->
+      <article class="card question-card" id="questionCard">
+        <div class="question-head-meta">
+          <div class="question-topic" id="questionTopic">Chủ đề</div>
+          <span class="question-id-tag" id="questionIdTag"></span>
+        </div>
+        <h2 class="question-text" id="questionText">Nội dung câu hỏi...</h2>
+        <div id="optionsList" class="options-list" role="radiogroup" aria-label="Các lựa chọn đáp án"></div>
+        <div id="instantFeedback" class="feedback-box hidden" role="status" aria-live="polite"></div>
+        <p class="mobile-swipe-hint">Mẹo: Vuốt trái / phải trên thẻ để chuyển câu nhanh</p>
+      </article>
+
+      <!-- Thanh điều hướng câu hỏi -->
+      <div class="quiz-nav-bar">
+        <div class="quiz-nav-inner">
+          <button type="button" class="btn btn-secondary" id="btnPrevQuestion">← Câu trước</button>
+          <button type="button" class="btn btn-primary" id="btnNextQuestion">Câu tiếp →</button>
+          <button type="button" class="btn btn-success hidden" id="btnSubmitQuiz">Nộp bài</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- MÀN HÌNH 3: KẾT QUẢ & XEM LẠI ĐÁP ÁN -->
+    <section id="resultScreen" class="screen hidden">
+      <div class="card result-summary-card">
+        <div class="confetti-layer" id="confettiLayer" aria-hidden="true"></div>
+        <div class="result-badge" id="resultSubtitle">Hoàn thành bài làm</div>
+
+        <div class="score-ring-wrap">
+          <svg class="score-ring" viewBox="0 0 120 120" aria-hidden="true">
+            <circle class="score-ring-track" cx="60" cy="60" r="52" />
+            <circle class="score-ring-fill" id="scoreRingFill" cx="60" cy="60" r="52" />
+          </svg>
+          <div class="score-ring-center">
+            <div class="result-score-big" id="resultScore">0 / 0</div>
+            <div class="result-percent" id="resultPercent">0%</div>
+          </div>
+        </div>
+
+        <div class="result-stats-grid">
+          <div class="stat-box stat-correct">
+            <span class="stat-num" id="statCorrect">0</span>
+            <span class="stat-lbl">Câu đúng</span>
+          </div>
+          <div class="stat-box stat-wrong">
+            <span class="stat-num" id="statWrong">0</span>
+            <span class="stat-lbl">Câu sai</span>
+          </div>
+          <div class="stat-box stat-skipped">
+            <span class="stat-num" id="statSkipped">0</span>
+            <span class="stat-lbl">Chưa làm</span>
+          </div>
+        </div>
+
+        <div class="result-actions">
+          <button type="button" class="btn btn-primary" id="btnRetrySame">Làm lại bộ này</button>
+          <button type="button" class="btn btn-danger hidden" id="btnRetryWrongFromResult">Ôn lại câu sai</button>
+          <button type="button" class="btn btn-secondary" id="btnBackToSetup">Chọn chủ đề khác</button>
+        </div>
+      </div>
+
+      <div class="card review-card">
+        <div class="review-header">
+          <div>
+            <h2 class="section-title">Chi tiết đáp án</h2>
+            <p class="muted" id="reviewCountMeta"></p>
+          </div>
+          <div class="review-filters" role="group" aria-label="Lọc câu hỏi xem lại">
+            <button type="button" class="filter-btn active" aria-pressed="true" data-filter="all">Tất cả</button>
+            <button type="button" class="filter-btn" aria-pressed="false" data-filter="wrong">Câu sai</button>
+            <button type="button" class="filter-btn" aria-pressed="false" data-filter="correct">Câu đúng</button>
+          </div>
+        </div>
+        <div id="reviewList" class="review-list"></div>
+        <div id="reviewLoadMoreWrap" class="review-load-more hidden">
+          <button type="button" class="btn btn-secondary" id="btnLoadMoreReview">Xem thêm</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Nút lên đầu trang (hiện khi cuộn dài) -->
+  <button type="button" id="btnScrollTop" class="scroll-top-btn hidden" aria-label="Lên đầu trang" title="Lên đầu trang">↑</button>
+
+  <!-- MODAL XÁC NHẬN TÙY CHỈNH (thay thế window.confirm) -->
+  <div id="confirmModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modalTitle" aria-describedby="modalMessage">
+    <div class="modal-box">
+      <h3 class="modal-title" id="modalTitle">Xác nhận</h3>
+      <p class="modal-message" id="modalMessage"></p>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-ghost" id="modalBtnCancel">Hủy</button>
+        <button type="button" class="btn btn-secondary hidden" id="modalBtnExtra"></button>
+        <button type="button" class="btn btn-primary" id="modalBtnConfirm">Đồng ý</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Dữ liệu câu hỏi & ứng dụng (dùng defer để không chặn hiển thị trang) -->
+  <script src="data/ltc_1.js" defer></script>
+  <script src="data/ltc_2.js" defer></script>
+  <script src="data/chuyen_de_1.js" defer></script>
+  <script src="data/chuyen_de_2.js" defer></script>
+  <script src="data/nghiep_vu_1.js" defer></script>
+  <script src="data/nghiep_vu_2.js" defer></script>
+  <script src="data/nghiep_vu_3.js" defer></script>
+  <script src="data/nghiep_vu_4.js" defer></script>
+  <script src="data/index.js" defer></script>
+  <script src="app.js" defer></script>
+</body>
+</html>

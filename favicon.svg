@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="shieldGrad" x1="8" y1="6" x2="56" y2="58" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1d6fd6"/>
+      <stop offset="100%" stop-color="#0d3c78"/>
+    </linearGradient>
+    <linearGradient id="accentGrad" x1="16" y1="12" x2="48" y2="52" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#7dd3fc"/>
+      <stop offset="100%" stop-color="#38bdf8"/>
+    </linearGradient>
+  </defs>
+  <!-- Shield base -->
+  <path d="M32 4L10 12.5V29.5C10 44.2 19.4 55.6 32 60C44.6 55.6 54 44.2 54 29.5V12.5L32 4Z" fill="url(#shieldGrad)"/>
+  <!-- Inner shield border -->
+  <path d="M32 7.8L13.5 15V29.3C13.5 41.9 21.4 51.8 32 55.8C42.6 51.8 50.5 41.9 50.5 29.3V15L32 7.8Z" stroke="url(#accentGrad)" stroke-opacity="0.45" stroke-width="1.5"/>
+  <!-- Radar arc -->
+  <path d="M20 41.5C23.4 45.2 27.6 47 32 47C36.4 47 40.6 45.2 44 41.5" stroke="#7dd3fc" stroke-opacity="0.6" stroke-width="2" stroke-linecap="round"/>
+  <!-- Stylized aircraft -->
+  <path d="M32 14.5L35 26.2L46.5 31.5V34.8L35 31.8L34.5 40.2L38.8 43V45.4L32 43.6L25.2 45.4V43L29.5 40.2L29 31.8L17.5 34.8V31.5L29 26.2L32 14.5Z" fill="#ffffff"/>
+</svg>
