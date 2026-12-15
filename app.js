@@ -2,6 +2,7 @@
   "use strict";
 
   const STORAGE_WRONG_KEY = "anhk_quiz_wrong_ids_v1";
+  const STORAGE_SESSION_KEY = "anhk_quiz_session_v1";
   const STORAGE_THEME_KEY = "anhk_quiz_theme_v1";
   const STORAGE_FONT_KEY = "anhk_quiz_font_v1";
   const STORAGE_AUTONEXT_KEY = "anhk_quiz_autonext_v1";
@@ -12,6 +13,7 @@
   const AUTO_NEXT_DELAY_MS = 800;
 
   const TOPICS = window.QUIZ_TOPICS || [];
+  const TRANSLATIONS = window.QUIZ_TRANSLATIONS || {};
   const QUESTION_MAP = new Map();
   TOPICS.forEach((topic) => {
     topic.questions.forEach((q) => {
@@ -24,11 +26,11 @@
     mode: "practice", // "practice" | "exam"
     count: 20, // 10 | 20 | "all"
     shuffleQuestions: true,
-    autoNext: loadBool(STORAGE_AUTONEXT_KEY, false),
+    autoNext: loadBool(STORAGE_AUTONEXT_KEY, true),
     theme: getInitialTheme(),
     fontSize: getInitialFont(),
-    selectedTopicIds: new Set(TOPICS.map((t) => t.id)),
-    collapsedGroups: new Set(),
+    selectedTopicIds: new Set(),
+    collapsedGroups: new Set(TOPICS.map((t) => t.group)),
     wrongIds: loadWrongIds(),
     // Active quiz session
     session: null,
@@ -56,6 +58,12 @@
     btnExitQuiz: document.getElementById("btnExitQuiz"),
 
     setupScreen: document.getElementById("setupScreen"),
+    resumeBanner: document.getElementById("resumeBanner"),
+    resumeProgressBadge: document.getElementById("resumeProgressBadge"),
+    resumeTitleText: document.getElementById("resumeTitleText"),
+    resumeSubText: document.getElementById("resumeSubText"),
+    btnResumeSaved: document.getElementById("btnResumeSaved"),
+    btnDiscardSaved: document.getElementById("btnDiscardSaved"),
     wrongBanner: document.getElementById("wrongBanner"),
     wrongCountBadge: document.getElementById("wrongCountBadge"),
     btnPracticeWrong: document.getElementById("btnPracticeWrong"),
@@ -173,6 +181,121 @@
     saveString(STORAGE_WRONG_KEY, JSON.stringify([...state.wrongIds]));
   }
 
+  // Saved in-progress session helpers
+  function saveActiveSession() {
+    const s = state.session;
+    if (!s || !s.questions || !s.questions.length) return;
+    try {
+      const payload = {
+        mode: s.mode,
+        sourceLabel: s.sourceLabel,
+        isWrongPractice: Boolean(s.isWrongPractice),
+        currentIndex: s.currentIndex,
+        savedAt: Date.now(),
+        questions: s.questions.map((q) => ({
+          id: q.id,
+          order: q.optionOrder,
+          selectedIndex: q.selectedIndex
+        }))
+      };
+      localStorage.setItem(STORAGE_SESSION_KEY, JSON.stringify(payload));
+    } catch {
+      // Ignore storage errors
+    }
+  }
+
+  function loadSavedSession() {
+    try {
+      const raw = localStorage.getItem(STORAGE_SESSION_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (!parsed || !Array.isArray(parsed.questions) || !parsed.questions.length) return null;
+
+      const rebuiltQuestions = [];
+      const rebuiltRawPool = [];
+
+      for (const item of parsed.questions) {
+        const rawQ = QUESTION_MAP.get(item.id);
+        if (!rawQ) continue;
+        rebuiltRawPool.push(rawQ);
+        const trans = TRANSLATIONS[rawQ.id];
+        const validOrder =
+          Array.isArray(item.order) &&
+          item.order.length === rawQ.o.length &&
+          item.order.every((i) => typeof i === "number" && i >= 0 && i < rawQ.o.length);
+        const order = validOrder ? item.order : rawQ.o.map((_, i) => i);
+
+        const options = order.map((origIdx) => rawQ.o[origIdx]);
+        const optionsVi = trans && Array.isArray(trans.o) ? order.map((origIdx) => trans.o[origIdx] || "") : null;
+        const correctIndex = order.indexOf(rawQ.a);
+        const selectedIndex =
+          typeof item.selectedIndex === "number" && item.selectedIndex >= 0 && item.selectedIndex < options.length
+            ? item.selectedIndex
+            : null;
+
+        rebuiltQuestions.push({
+          id: rawQ.id,
+          topicTitle: rawQ.topicTitle,
+          q: rawQ.q,
+          qVi: trans ? trans.q : null,
+          options,
+          optionsVi,
+          optionOrder: order,
+          correctIndex,
+          selectedIndex
+        });
+      }
+
+      if (!rebuiltQuestions.length) return null;
+
+      const safeIndex = Math.max(0, Math.min(Number(parsed.currentIndex) || 0, rebuiltQuestions.length - 1));
+      return {
+        mode: parsed.mode === "exam" ? "exam" : "practice",
+        sourceLabel: parsed.sourceLabel || "Bài đang làm",
+        isWrongPractice: Boolean(parsed.isWrongPractice),
+        rawPool: rebuiltRawPool,
+        questions: rebuiltQuestions,
+        currentIndex: safeIndex
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  function clearSavedSession() {
+    try {
+      localStorage.removeItem(STORAGE_SESSION_KEY);
+    } catch {}
+  }
+
+  function renderResumeBanner() {
+    const saved = loadSavedSession();
+    if (!saved) {
+      el.resumeBanner.classList.add("hidden");
+      return;
+    }
+    const answered = saved.questions.filter((q) => q.selectedIndex !== null).length;
+    const currentNum = saved.currentIndex + 1;
+    const total = saved.questions.length;
+    const modeLabel = saved.mode === "practice" ? "Ôn tập" : "Thi thử";
+
+    el.resumeProgressBadge.textContent = `Câu ${currentNum} / ${total}`;
+    el.resumeTitleText.textContent = `Đang làm dở: ${saved.sourceLabel}`;
+    el.resumeSubText.textContent = `Chế độ ${modeLabel} • Đã trả lời ${answered}/${total} câu.`;
+    el.resumeBanner.classList.remove("hidden");
+  }
+
+  function resumeSavedSession(savedSession) {
+    if (!savedSession) return;
+    clearAutoNextTimer();
+    state.session = savedSession;
+    buildPalette();
+    savedSession.questions.forEach((_, idx) => updatePaletteButtonState(idx));
+    setPaletteOpen(false);
+    showScreen("quiz");
+    renderCurrentQuestion();
+  }
+
   // Theme & Font helpers
   function applyTheme(theme) {
     state.theme = theme;
@@ -228,7 +351,7 @@
     if (resolver) resolver(result);
   }
 
-  function showModal({ title, message, confirmText = "Đồng ý", cancelText = "Hủy", confirmVariant = "primary", extraText = "" }) {
+  function showModal({ title, message, confirmText = "Đồng ý", cancelText = "Hủy", confirmVariant = "primary", extraText = "", extraVariant = "secondary" }) {
     return new Promise((resolve) => {
       state.modalPreviousFocus = document.activeElement;
       state.modalResolve = resolve;
@@ -242,9 +365,9 @@
 
       if (extraText) {
         el.modalBtnExtra.textContent = extraText;
-        el.modalBtnExtra.classList.remove("hidden");
+        el.modalBtnExtra.className = `btn btn-${extraVariant}`;
       } else {
-        el.modalBtnExtra.classList.add("hidden");
+        el.modalBtnExtra.className = "btn btn-secondary hidden";
       }
 
       el.confirmModal.classList.remove("hidden");
@@ -276,18 +399,21 @@
 
   function prepareQuestion(rawQ) {
     const preserveOrder = shouldPreserveOptionOrder(rawQ.o);
-    const indexed = rawQ.o.map((text, idx) => ({
-      text,
-      isCorrect: idx === rawQ.a
-    }));
-    const finalOptions = preserveOrder ? indexed : shuffleArray(indexed);
-    const correctIndex = finalOptions.findIndex((item) => item.isCorrect);
+    const trans = TRANSLATIONS[rawQ.id];
+    const origIndices = rawQ.o.map((_, idx) => idx);
+    const optionOrder = preserveOrder ? origIndices : shuffleArray(origIndices);
+    const options = optionOrder.map((origIdx) => rawQ.o[origIdx]);
+    const optionsVi = trans && Array.isArray(trans.o) ? optionOrder.map((origIdx) => trans.o[origIdx] || "") : null;
+    const correctIndex = optionOrder.indexOf(rawQ.a);
 
     return {
       id: rawQ.id,
       topicTitle: rawQ.topicTitle,
       q: rawQ.q,
-      options: finalOptions.map((item) => item.text),
+      qVi: trans ? trans.q : null,
+      options,
+      optionsVi,
+      optionOrder,
       correctIndex,
       selectedIndex: null,
       preservedOrder: preserveOrder
@@ -570,18 +696,25 @@
 
     buildPalette();
     setPaletteOpen(false);
+    saveActiveSession();
     showScreen("quiz");
     renderCurrentQuestion();
   }
 
-  function goToQuestion(targetIdx, smoothScroll = true) {
+  function goToQuestion(targetIdx) {
     const s = state.session;
     if (!s || targetIdx < 0 || targetIdx >= s.questions.length) return;
     clearAutoNextTimer();
     s.currentIndex = targetIdx;
+    saveActiveSession();
     renderCurrentQuestion({ animateCard: true });
-    if (smoothScroll && window.scrollY > 80) {
-      window.scrollTo({ top: 0, behavior: "smooth" });
+
+    // Chỉ cuộn nhẹ nếu phần đầu thẻ câu hỏi bị khuất lên trên thanh tiêu đề (không nhảy lên đầu trang)
+    if (el.questionCard) {
+      const rect = el.questionCard.getBoundingClientRect();
+      if (rect.top < 64) {
+        window.scrollTo({ top: Math.max(0, window.scrollY + rect.top - 74), behavior: "auto" });
+      }
     }
   }
 
@@ -643,16 +776,34 @@
     // Instant feedback in practice mode
     if (s.mode === "practice" && q.selectedIndex !== null) {
       el.instantFeedback.classList.remove("hidden", "correct", "wrong");
-      if (q.selectedIndex === q.correctIndex) {
+      const isCorrect = q.selectedIndex === q.correctIndex;
+      let statusHtml = "";
+
+      if (isCorrect) {
         el.instantFeedback.classList.add("correct");
-        el.instantFeedback.textContent =
+        statusHtml =
           state.autoNext && idx < total - 1
-            ? "Chính xác! Đang chuyển sang câu tiếp theo..."
-            : "Chính xác!";
+            ? "<strong>Chính xác!</strong> Đang chuyển sang câu tiếp theo..."
+            : "<strong>Chính xác!</strong>";
       } else {
         el.instantFeedback.classList.add("wrong");
-        el.instantFeedback.textContent = `Chưa đúng. Đáp án đúng là ${LETTERS[q.correctIndex]}. ${q.options[q.correctIndex]}`;
+        statusHtml = `<strong>Chưa đúng.</strong> Đáp án đúng là <strong>${LETTERS[q.correctIndex]}.</strong> ${escapeHtml(q.options[q.correctIndex])}`;
       }
+
+      if (q.qVi) {
+        const correctVi = q.optionsVi ? q.optionsVi[q.correctIndex] : "";
+        const wrongChosenVi = !isCorrect && q.optionsVi ? q.optionsVi[q.selectedIndex] : "";
+        statusHtml += `
+          <div class="feedback-translation">
+            <div class="feedback-translation-title">Dịch nghĩa tiếng Việt</div>
+            <p><strong>Câu hỏi:</strong> ${escapeHtml(q.qVi)}</p>
+            ${correctVi ? `<p><strong>Đáp án đúng (${LETTERS[q.correctIndex]}):</strong> ${escapeHtml(correctVi)}</p>` : ""}
+            ${wrongChosenVi ? `<p><strong>Bạn chọn (${LETTERS[q.selectedIndex]}):</strong> ${escapeHtml(wrongChosenVi)}</p>` : ""}
+          </div>
+        `;
+      }
+
+      el.instantFeedback.innerHTML = statusHtml;
     } else {
       el.instantFeedback.classList.add("hidden");
     }
@@ -699,6 +850,7 @@
       saveWrongIds();
 
       updatePaletteButtonState(idx);
+      saveActiveSession();
       renderCurrentQuestion({ justAnsweredIdx: optIdx });
 
       // Auto-advance only when correct and not on the last question
@@ -706,12 +858,13 @@
         state.autoNextTimer = setTimeout(() => {
           state.autoNextTimer = null;
           if (state.session && state.session.currentIndex === idx) {
-            goToQuestion(idx + 1, true);
+            goToQuestion(idx + 1);
           }
         }, AUTO_NEXT_DELAY_MS);
       }
     } else {
       updatePaletteButtonState(idx);
+      saveActiveSession();
       renderCurrentQuestion({ justAnsweredIdx: optIdx });
     }
   }
@@ -739,7 +892,8 @@
       if (action !== "confirm") return;
     }
 
-    // Update wrongIds
+    // Update wrongIds and clear saved in-progress session
+    clearSavedSession();
     s.questions.forEach((q) => {
       if (q.selectedIndex === null) return;
       if (q.selectedIndex === q.correctIndex) {
@@ -876,8 +1030,11 @@
           cls += " opt-wrong";
           tag = " ✕ (Bạn chọn)";
         }
-        optionsHtml += `<div class="${cls}"><strong>${LETTERS[optIdx]}.</strong> ${escapeHtml(optText)}${tag}</div>`;
+        const viOpt = q.optionsVi && q.optionsVi[optIdx] ? `<span class="review-opt-vi">→ ${escapeHtml(q.optionsVi[optIdx])}</span>` : "";
+        optionsHtml += `<div class="${cls}"><strong>${LETTERS[optIdx]}.</strong> ${escapeHtml(optText)}${tag}${viOpt}</div>`;
       });
+
+      const qViHtml = q.qVi ? `<div class="review-q-vi">Dịch: ${escapeHtml(q.qVi)}</div>` : "";
 
       card.innerHTML = `
         <div class="review-item-head">
@@ -885,6 +1042,7 @@
           <strong style="${statusColor}">${statusText}</strong>
         </div>
         <div class="review-q">Câu ${idx + 1}. ${escapeHtml(q.q)}</div>
+        ${qViHtml}
         <div class="review-options">${optionsHtml}</div>
       `;
 
@@ -919,21 +1077,36 @@
     state.session = null;
     state.paletteButtons = [];
     state.paletteCurrentIdx = -1;
+    renderResumeBanner();
     renderWrongBanner();
     updateSelectionSummary();
     showScreen("setup");
   }
 
   async function confirmExitToSetup() {
-    if (!el.quizScreen.classList.contains("hidden")) {
+    if (!el.quizScreen.classList.contains("hidden") && state.session) {
+      const s = state.session;
+      const answered = s.questions.filter((q) => q.selectedIndex !== null).length;
       const action = await showModal({
-        title: "Thoát bài làm?",
-        message: "Tiến độ bài làm hiện tại sẽ không được giữ lại. Bạn có chắc muốn quay về màn hình chọn chủ đề?",
-        confirmText: "Thoát bài",
+        title: "Tạm dừng bài làm?",
+        message: `Bạn đang ở Câu ${s.currentIndex + 1} / ${s.questions.length} (đã trả lời ${answered} câu). Bạn muốn lưu tạm để lần sau làm tiếp hay hủy bài này?`,
+        confirmText: "Lưu tạm & thoát",
         cancelText: "Làm tiếp",
-        confirmVariant: "danger"
+        extraText: "Hủy bài này",
+        confirmVariant: "primary",
+        extraVariant: "danger"
       });
-      if (action !== "confirm") return;
+      if (action === "confirm") {
+        saveActiveSession();
+        returnToSetup();
+        return;
+      }
+      if (action === "extra") {
+        clearSavedSession();
+        returnToSetup();
+        return;
+      }
+      return;
     }
     returnToSetup();
   }
@@ -1091,6 +1264,25 @@
       startQuizFromPool(pool, `Ôn lại ${pool.length} câu đã làm sai`, true);
     });
 
+    el.btnResumeSaved.addEventListener("click", () => {
+      const saved = loadSavedSession();
+      if (saved) resumeSavedSession(saved);
+    });
+
+    el.btnDiscardSaved.addEventListener("click", async () => {
+      const action = await showModal({
+        title: "Xóa bài đang làm dở?",
+        message: "Tiến độ bài làm đã lưu tạm sẽ bị xóa. Bạn có chắc chắn không?",
+        confirmText: "Xóa bài cũ",
+        cancelText: "Giữ lại",
+        confirmVariant: "danger"
+      });
+      if (action === "confirm") {
+        clearSavedSession();
+        renderResumeBanner();
+      }
+    });
+
     el.btnClearWrong.addEventListener("click", async () => {
       const action = await showModal({
         title: "Xóa lịch sử câu sai?",
@@ -1231,7 +1423,7 @@
   }
 
   // Init
-  function init() {
+  async function init() {
     applyTheme(state.theme);
     applyFontSize(state.fontSize);
     el.chkAutoNext.checked = state.autoNext;
@@ -1240,10 +1432,35 @@
     const totalQuestions = TOPICS.reduce((sum, t) => sum + t.questions.length, 0);
     el.totalStatsText.textContent = `${TOPICS.length} chủ đề • ${totalQuestions} câu hỏi`;
 
+    renderResumeBanner();
     renderWrongBanner();
     renderTopicGroups();
     updateSelectionSummary();
     initEvents();
+
+    // Kiểm tra bài đang làm dở và hiện popup hỏi tiếp tục
+    const saved = loadSavedSession();
+    if (saved) {
+      const currentNum = saved.currentIndex + 1;
+      const total = saved.questions.length;
+      const answered = saved.questions.filter((q) => q.selectedIndex !== null).length;
+      const modeLabel = saved.mode === "practice" ? "Ôn tập" : "Thi thử";
+      const action = await showModal({
+        title: "Tiếp tục bài đang làm?",
+        message: `Bạn đang làm dở "${saved.sourceLabel}" (${modeLabel}) ở Câu ${currentNum} / ${total} (đã trả lời ${answered} câu). Bạn có muốn làm tiếp không?`,
+        confirmText: `Làm tiếp câu ${currentNum}`,
+        cancelText: "Để sau",
+        extraText: "Xóa bài cũ",
+        confirmVariant: "primary",
+        extraVariant: "danger"
+      });
+      if (action === "confirm") {
+        resumeSavedSession(saved);
+      } else if (action === "extra") {
+        clearSavedSession();
+        renderResumeBanner();
+      }
+    }
   }
 
   init();

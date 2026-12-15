@@ -396,7 +396,17 @@ input {
   border: 1px solid var(--danger-border);
 }
 
-/* Wrong Banner */
+/* Wrong Banner & Resume Banner */
+.resume-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  background: var(--primary-soft);
+  border-color: var(--primary);
+}
+
 .wrong-banner {
   display: flex;
   align-items: center;
@@ -979,6 +989,45 @@ input {
   background: var(--danger-bg);
   border: 1px solid var(--danger-border);
   color: var(--danger-text-strong);
+}
+
+.feedback-translation {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed currentColor;
+  font-size: calc(0.88rem * var(--quiz-font-scale));
+  font-weight: 400;
+  color: var(--text);
+  line-height: 1.55;
+}
+
+.feedback-translation-title {
+  font-weight: 700;
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--primary);
+  margin-bottom: 4px;
+}
+
+.feedback-translation p {
+  margin: 4px 0 0;
+}
+
+.review-q-vi {
+  font-size: calc(0.86rem * var(--quiz-font-scale));
+  color: var(--text-muted);
+  font-style: italic;
+  margin: -4px 0 10px;
+}
+
+.review-opt-vi {
+  display: block;
+  font-size: calc(0.83rem * var(--quiz-font-scale));
+  color: var(--text-muted);
+  font-weight: 400;
+  font-style: italic;
+  margin-top: 3px;
 }
 
 .quiz-nav-inner .btn {

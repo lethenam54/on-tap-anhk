@@ -68,6 +68,21 @@
   <main class="container main-content">
     <!-- MÀN HÌNH 1: CẤU HÌNH & CHỌN CHỦ ĐỀ -->
     <section id="setupScreen" class="screen">
+      <!-- Thẻ tiếp tục bài đang làm dở -->
+      <div id="resumeBanner" class="card resume-banner hidden">
+        <div class="wrong-banner-info">
+          <div class="wrong-banner-title">
+            <span class="badge badge-primary" id="resumeProgressBadge">Câu 1 / 1</span>
+            <span id="resumeTitleText">Bài làm đang dở</span>
+          </div>
+          <p class="muted" id="resumeSubText">Tiến độ đã được lưu tự động trên thiết bị này.</p>
+        </div>
+        <div class="wrong-banner-actions">
+          <button type="button" class="btn btn-primary" id="btnResumeSaved">Làm tiếp</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="btnDiscardSaved">Xóa bài cũ</button>
+        </div>
+      </div>
+
       <!-- Thẻ ôn tập câu làm sai -->
       <div id="wrongBanner" class="card wrong-banner hidden">
         <div class="wrong-banner-info">
@@ -119,7 +134,7 @@
               <span>Trộn ngẫu nhiên thứ tự câu hỏi</span>
             </label>
             <label class="switch-label" id="autoNextWrapper">
-              <input type="checkbox" id="chkAutoNext" />
+              <input type="checkbox" id="chkAutoNext" checked />
               <span>Tự chuyển câu sau khi trả lời đúng (0.8s)</span>
             </label>
           </div>
@@ -292,6 +307,7 @@
   <script src="data/nghiep_vu_2.js" defer></script>
   <script src="data/nghiep_vu_3.js" defer></script>
   <script src="data/nghiep_vu_4.js" defer></script>
+  <script src="data/translations_en.js" defer></script>
   <script src="data/index.js" defer></script>
   <script src="app.js" defer></script>
 </body>
